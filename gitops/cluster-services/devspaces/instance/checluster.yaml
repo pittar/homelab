@@ -29,7 +29,9 @@ spec:
       template: <username>-devspaces
     secondsOfInactivityBeforeIdling: 2400
     storage:
-      pvcStrategy: per-user
+      pvcStrategy: per-workspace
+      perWorkspaceStrategyPvcConfig:
+        claimSize: 10Gi
     # defaultComponents:
     #   - name: tools
     #     container:
