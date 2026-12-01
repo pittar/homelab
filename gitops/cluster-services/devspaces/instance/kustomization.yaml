@@ -2,5 +2,6 @@ namespace: openshift-devspaces
 
 resources:
   - namespace.yaml
+  - api-tokens-externalsecret.yaml
   - opencode-externalsecret.yaml
   - checluster.yaml
