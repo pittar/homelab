@@ -32,6 +32,11 @@ spec:
       pvcStrategy: per-workspace
       perWorkspaceStrategyPvcConfig:
         claimSize: 10Gi
+    defaultContainerResources:
+      limits:
+        memory: "4Gi"
+      requests:
+        memory: "2Gi"
     # defaultComponents:
     #   - name: tools
     #     container:
