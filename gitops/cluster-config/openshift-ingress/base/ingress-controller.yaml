@@ -9,9 +9,3 @@ metadata:
 spec:
   defaultCertificate:
     name: apps-wildcard-cert
-  # endpointPublishingStrategy:
-  #     type: HostNetwork
-  #     hostNetwork:
-  #       protocol: PROXY
-  #       httpPort: 80
-  #       httpsPort: 443
