@@ -3,5 +3,6 @@ namespace: kuadrant-gateway
 resources:
   - ../../base
   - tlspolicy.yaml
+  - route.yaml
   - ../../../authpolicies/overlays/default
   - ../../../ratelimitpolicies/overlays/default

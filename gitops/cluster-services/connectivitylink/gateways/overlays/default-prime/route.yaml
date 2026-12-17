@@ -1,0 +1,17 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+  name: kuadrant-gateway
+spec:
+  host: api.rhcl.prime.pitt.ca
+  port:
+    targetPort: api
+  tls:
+    termination: passthrough
+    insecureEdgeTerminationPolicy: Redirect
+  to:
+    kind: Service
+    name: kuadrant-gateway-istio
+    weight: 100

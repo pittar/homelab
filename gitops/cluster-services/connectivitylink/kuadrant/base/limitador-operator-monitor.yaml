@@ -1,9 +1,9 @@
 apiVersion: monitoring.rhobs/v1
 kind: ServiceMonitor
 metadata:
-  name: kuadrant-limitador-opeartor-monitor
+  name: kuadrant-limitador-operator-monitor
   labels:
-    metrics: workload-monitor 
+    metrics: workload-monitor
 spec:
   endpoints:
   - path: /metrics
@@ -11,4 +11,5 @@ spec:
     scheme: http
   selector:
     matchLabels:
+      app: limitador-operator
       control-plane: controller-manager

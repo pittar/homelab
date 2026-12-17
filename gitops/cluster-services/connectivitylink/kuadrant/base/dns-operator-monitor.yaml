@@ -1,7 +1,7 @@
 apiVersion: monitoring.rhobs/v1
 kind: ServiceMonitor
 metadata:
-  name: kuadrant-dns-opeartor-monitor
+  name: kuadrant-dns-operator-monitor
   labels:
     metrics: workload-monitor 
 spec:
