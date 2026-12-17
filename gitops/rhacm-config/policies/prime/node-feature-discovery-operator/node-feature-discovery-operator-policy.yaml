@@ -44,7 +44,7 @@ spec:
             source: redhat-operators
             sourceNamespace: openshift-marketplace
           versions:
-            - nfd.5.0.0-202611250233
+            - nfd.5.0.0-202612100222
           operatorGroup:
             name: nfd-og
             namespace: openshift-nfd
