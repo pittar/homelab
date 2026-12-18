@@ -106,16 +106,18 @@ data:
               webhookSecret: none
               privateKey: ${RHDH_GITHUB_APP_PRIVATE_KEY}
 
-    signInPage: oidc
+    # signInPage is deprecated in RHDH 2.1; auth providers are auto-discovered from auth.providers
+    # signInPage: keycloak
 
     auth:
       environment: production
       session:
         secret: abc123supers3cr3t
       providers:
-        oidc:
+        keycloak:
           production:
-            metadataUrl: ${KEYCLOAK_BASE_URL}/realms/${KEYCLOAK_REALM}
+            baseUrl: ${KEYCLOAK_BASE_URL}
+            realm: ${KEYCLOAK_REALM}
             clientId: ${KEYCLOAK_CLIENT_ID}
             clientSecret: ${KEYCLOAK_CLIENT_SECRET}
             prompt: auto

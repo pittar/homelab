@@ -20,16 +20,18 @@ data:
       session:
         secret: ${BACKEND_AUTH_SECRET}
       providers:
-        oidc:
+        keycloak:
           production:
-            metadataUrl: ${KEYCLOAK_BASE_URL}/realms/${KEYCLOAK_REALM} #${AUTH_OIDC_METADATA_URL}
+            baseUrl: ${KEYCLOAK_BASE_URL}
+            realm: ${KEYCLOAK_REALM}
             clientId: ${KEYCLOAK_CLIENTID}
             clientSecret: ${KEYCLOAK_CLIENTSECRET}
-            prompt: ${AUTH_OIDC_PROMPT} 
+            prompt: ${AUTH_OIDC_PROMPT}
             signIn:
               resolvers:
                 - resolver: preferredUsernameMatchingUserEntityName
-    signInPage: oidc
+    # signInPage is deprecated in RHDH 2.1; auth providers are auto-discovered from auth.providers
+    # signInPage: keycloak
 
     catalog:
      providers:

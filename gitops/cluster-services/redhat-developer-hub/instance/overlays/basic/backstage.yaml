@@ -1,4 +1,4 @@
-apiVersion: rhdh.redhat.com/v1alpha1
+apiVersion: rhdh.redhat.com/v1alpha5
 kind: Backstage
 metadata:
   annotations:
@@ -10,7 +10,9 @@ spec:
       mountPath: /opt/app-root/src
       configMaps:
         - name: app-config-rhdh
-    # dynamicPluginsConfigMapName: dynamic-plugins-rhdh
+    dynamicPlugins:
+      - package: ref://backstage-plugin-auth-backend-module-guest-provider
+        enabled: true
     # extraEnvs:
     #   secrets:
     #     - name: rhdh-secrets
