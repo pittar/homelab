@@ -90,6 +90,10 @@ data:
       host: dev.azure.com
       token: ${PERSONAL_ACCESS_TOKEN}
       organization: pittar-demos
+      pullRequestDashboard:
+        organizations:
+          - organization: pittar-demos
+            host: dev.azure.com
 
     integrations:
       azure:
