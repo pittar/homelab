@@ -3,5 +3,6 @@ namespace: openshift-devspaces
 resources:
   - namespace.yaml
   - api-tokens-externalsecret.yaml
+  - keycloak-creds-externalsecret.yaml
   - opencode-externalsecret.yaml
   - checluster.yaml
