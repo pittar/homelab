@@ -34,6 +34,11 @@ components:
       cpuRequest: '100m'
       memoryLimit: '2G'
       memoryRequest: '1G'
+      env:
+        - name: XDG_DATA_HOME
+          value: /home/user/.local/share
+        - name: XDG_CONFIG_HOME
+          value: /home/user/.config
 commands:
   - id: authenticate-opencode
     exec:
