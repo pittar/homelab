@@ -2,3 +2,4 @@ namespace: openshift-cnv
 
 resources:
   - hyperconverged.yaml
+  - virt-platform-autopilot-rolebinding.yaml
