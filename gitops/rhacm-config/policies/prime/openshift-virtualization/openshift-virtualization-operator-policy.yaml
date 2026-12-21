@@ -44,7 +44,7 @@ spec:
             source: redhat-operators
             sourceNamespace: openshift-marketplace
           versions:
-            - kubevirt-hyperconverged-operator.v5.0.0
+            - kubevirt-hyperconverged-operator.v5.0.2
           operatorGroup:
             name: openshift-cnv
             namespace: openshift-cnv
