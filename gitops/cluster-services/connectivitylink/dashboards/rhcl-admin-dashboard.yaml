@@ -333,6 +333,44 @@ spec:
                       name: coo-prometheus
                     query: sum by (controller) (rate(controller_runtime_reconcile_errors_total{namespace="kuadrant-system"}[5m]))
                     seriesNameFormat: "{{controller}}"
+      recent_error_traces:
+        kind: Panel
+        spec:
+          display:
+            name: Recent Error Traces
+            description: Traces with error status across the RHCL gateway, Authorino, Limitador, and upstream services
+          plugin:
+            kind: TraceTable
+            spec: {}
+          queries:
+            - kind: TraceQuery
+              spec:
+                plugin:
+                  kind: TempoTraceQuery
+                  spec:
+                    datasource:
+                      kind: TempoDatasource
+                      name: tempo-prime
+                    query: "{ status = error }"
+      slow_traces:
+        kind: Panel
+        spec:
+          display:
+            name: Slow Traces (> 500ms)
+            description: End-to-end traces exceeding 500ms to help diagnose gateway or policy latency spikes
+          plugin:
+            kind: TraceTable
+            spec: {}
+          queries:
+            - kind: TraceQuery
+              spec:
+                plugin:
+                  kind: TempoTraceQuery
+                  spec:
+                    datasource:
+                      kind: TempoDatasource
+                      name: tempo-prime
+                    query: "{ duration > 500ms }"
     layouts:
       - kind: Grid
         spec:
@@ -422,3 +460,22 @@ spec:
               height: 7
               content:
                 $ref: "#/spec/panels/operator_reconcile_errors"
+      - kind: Grid
+        spec:
+          display:
+            title: Distributed Tracing (Tempo)
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 12
+              height: 8
+              content:
+                $ref: "#/spec/panels/recent_error_traces"
+            - x: 12
+              y: 0
+              width: 12
+              height: 8
+              content:
+                $ref: "#/spec/panels/slow_traces"

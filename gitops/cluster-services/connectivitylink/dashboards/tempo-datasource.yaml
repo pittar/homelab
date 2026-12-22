@@ -1,0 +1,29 @@
+apiVersion: perses.dev/v1alpha2
+kind: PersesDatasource
+metadata:
+  name: tempo-prime
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    app.kubernetes.io/part-of: connectivity-link
+spec:
+  config:
+    display:
+      name: Tempo Traces (prime)
+    default: true
+    plugin:
+      kind: TempoDatasource
+      spec:
+        proxy:
+          kind: HTTPProxy
+          spec:
+            url: https://tempo-sno-gateway.tempo-observability.svc.cluster.local:8080/api/traces/v1/prime/tempo
+            headers:
+              X-Scope-OrgID: prime
+            secret: tempo-prime-secret
+  client:
+    tls:
+      enable: true
+      caCert:
+        type: file
+        certPath: /ca/service-ca.crt

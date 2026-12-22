@@ -320,6 +320,44 @@ spec:
                       name: coo-prometheus
                     query: round(sum by (group) (increase(authorized_hits{limitador_namespace=~"$limitador_namespace",user=~"$user"}[$__interval])))
                     seriesNameFormat: "{{group}}"
+      api_error_traces:
+        kind: Panel
+        spec:
+          display:
+            name: Recent Error Traces
+            description: Recent failed request traces captured by Tempo for root-cause inspection
+          plugin:
+            kind: TraceTable
+            spec: {}
+          queries:
+            - kind: TraceQuery
+              spec:
+                plugin:
+                  kind: TempoTraceQuery
+                  spec:
+                    datasource:
+                      kind: TempoDatasource
+                      name: tempo-prime
+                    query: "{ status = error }"
+      api_slow_traces:
+        kind: Panel
+        spec:
+          display:
+            name: Slow API Traces (> 500ms)
+            description: Recent slow request traces exceeding 500ms
+          plugin:
+            kind: TraceTable
+            spec: {}
+          queries:
+            - kind: TraceQuery
+              spec:
+                plugin:
+                  kind: TempoTraceQuery
+                  spec:
+                    datasource:
+                      kind: TempoDatasource
+                      name: tempo-prime
+                    query: "{ duration > 500ms }"
     layouts:
       - kind: Grid
         spec:
@@ -409,3 +447,22 @@ spec:
               height: 7
               content:
                 $ref: "#/spec/panels/api_hits_by_group"
+      - kind: Grid
+        spec:
+          display:
+            title: Distributed Tracing (Tempo)
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 12
+              height: 8
+              content:
+                $ref: "#/spec/panels/api_error_traces"
+            - x: 12
+              y: 0
+              width: 12
+              height: 8
+              content:
+                $ref: "#/spec/panels/api_slow_traces"
