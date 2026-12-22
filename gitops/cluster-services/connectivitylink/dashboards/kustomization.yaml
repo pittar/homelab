@@ -1,0 +1,7 @@
+namespace: rhcl-dashboards
+
+resources:
+  - namespace.yaml
+  - datasource.yaml
+  - rhcl-admin-dashboard.yaml
+  - api-product-dashboard.yaml

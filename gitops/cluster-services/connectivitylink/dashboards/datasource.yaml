@@ -1,0 +1,20 @@
+apiVersion: perses.dev/v1alpha2
+kind: PersesDatasource
+metadata:
+  name: coo-prometheus
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    app.kubernetes.io/part-of: connectivity-link
+spec:
+  config:
+    display:
+      name: Workload Monitoring Prometheus
+    default: true
+    plugin:
+      kind: PrometheusDatasource
+      spec:
+        proxy:
+          kind: HTTPProxy
+          spec:
+            url: http://workload-monitoring-stack-prometheus.workload-monitoring.svc.cluster.local:9090

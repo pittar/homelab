@@ -14,5 +14,6 @@ resources:
   - ../../../cluster-services/openshift-servicemesh/instance
   - ../../../cluster-services/connectivitylink/instance/overlays/prime
   - ../../../cluster-services/connectivitylink/gateways/overlays/default-prime
+  - ../../../cluster-services/connectivitylink/dashboards
   - ../../../cluster-services/apicurio-registry/instance
   #- ../../../cluster-services/builds-shipwright/instance

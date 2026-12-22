@@ -1,0 +1,411 @@
+apiVersion: perses.dev/v1alpha2
+kind: PersesDashboard
+metadata:
+  name: rhcl-api-product-analytics
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    perses.dev/tags: "rhcl,kuadrant,api-product,analytics"
+  labels:
+    app.kubernetes.io/part-of: connectivity-link
+    rhcl.dashboard/audience: api-product-admin
+spec:
+  config:
+    duration: 24h
+    display:
+      name: RHCL - API Product Analytics
+      description: Per-API traffic, latency, error rates, rate limiting, and consumer/tier usage analytics
+    variables:
+      - kind: ListVariable
+        spec:
+          name: api_service
+          display:
+            name: API Service
+          allowAllValue: true
+          allowMultiple: false
+          defaultValue: $__all
+          plugin:
+            kind: PrometheusLabelValuesVariable
+            spec:
+              datasource:
+                kind: PrometheusDatasource
+                name: coo-prometheus
+              labelName: destination_service_name
+              matchers:
+                - 'istio_requests_total{namespace="kuadrant-gateway"}'
+      - kind: ListVariable
+        spec:
+          name: limitador_namespace
+          display:
+            name: API Policy Namespace
+          allowAllValue: true
+          allowMultiple: false
+          defaultValue: $__all
+          plugin:
+            kind: PrometheusLabelValuesVariable
+            spec:
+              datasource:
+                kind: PrometheusDatasource
+                name: coo-prometheus
+              labelName: limitador_namespace
+              matchers:
+                - 'authorized_calls'
+      - kind: ListVariable
+        spec:
+          name: user
+          display:
+            name: Consumer (User)
+          allowAllValue: true
+          allowMultiple: true
+          defaultValue: $__all
+          plugin:
+            kind: PrometheusLabelValuesVariable
+            spec:
+              datasource:
+                kind: PrometheusDatasource
+                name: coo-prometheus
+              labelName: user
+              matchers:
+                - 'authorized_calls{limitador_namespace=~"$limitador_namespace"}'
+    panels:
+      api_total_requests:
+        kind: Panel
+        spec:
+          display:
+            name: Total API Requests
+            description: Total requests routed to the selected API service in the time range
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                unit: decimal
+                decimalPlaces: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum(increase(istio_requests_total{namespace="kuadrant-gateway",destination_service_name=~"$api_service"}[$__range])))
+      api_success_rate:
+        kind: Panel
+        spec:
+          display:
+            name: Success Rate (2xx)
+            description: Percentage of 2xx responses over the last 5m
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                unit: percent
+                decimalPlaces: 2
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: 100 * sum(rate(istio_requests_total{namespace="kuadrant-gateway",destination_service_name=~"$api_service",response_code=~"2.."}[5m])) / clamp_min(sum(rate(istio_requests_total{namespace="kuadrant-gateway",destination_service_name=~"$api_service"}[5m])), 1e-9)
+      api_authorized_calls:
+        kind: Panel
+        spec:
+          display:
+            name: Authorized Calls
+            description: Total authorized API calls recorded by Limitador in the time range
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                unit: decimal
+                decimalPlaces: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum(increase(authorized_calls{limitador_namespace=~"$limitador_namespace",user=~"$user"}[$__range])))
+      api_limited_calls:
+        kind: Panel
+        spec:
+          display:
+            name: Rate-Limited Calls (429)
+            description: Total requests throttled by Limitador in the time range
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                unit: decimal
+                decimalPlaces: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum(increase(limited_calls{limitador_namespace=~"$limitador_namespace",user=~"$user"}[$__range])))
+      api_traffic_by_status:
+        kind: Panel
+        spec:
+          display:
+            name: Request Rate by HTTP Status
+            description: API throughput grouped by HTTP response code
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+              yAxis:
+                label: req/s
+                format:
+                  unit: decimal
+                  decimalPlaces: 2
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: sum by (response_code) (rate(istio_requests_total{namespace="kuadrant-gateway",destination_service_name=~"$api_service"}[5m]))
+                    seriesNameFormat: "HTTP {{response_code}}"
+      api_latency:
+        kind: Panel
+        spec:
+          display:
+            name: API Response Latency (P50 / P95 / P99)
+            description: Request duration percentiles for the selected API service
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+              yAxis:
+                format:
+                  unit: seconds
+                  decimalPlaces: 3
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: histogram_quantile(0.50, sum by (le) (rate(istio_request_duration_milliseconds_bucket{namespace="kuadrant-gateway",destination_service_name=~"$api_service"}[5m]))) / 1000
+                    seriesNameFormat: "P50"
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: histogram_quantile(0.95, sum by (le) (rate(istio_request_duration_milliseconds_bucket{namespace="kuadrant-gateway",destination_service_name=~"$api_service"}[5m]))) / 1000
+                    seriesNameFormat: "P95"
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: histogram_quantile(0.99, sum by (le) (rate(istio_request_duration_milliseconds_bucket{namespace="kuadrant-gateway",destination_service_name=~"$api_service"}[5m]))) / 1000
+                    seriesNameFormat: "P99"
+      api_calls_by_user:
+        kind: Panel
+        spec:
+          display:
+            name: Authorized API Calls per Consumer
+            description: Authorized request count grouped by consumer user ID
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum by (user) (increase(authorized_calls{limitador_namespace=~"$limitador_namespace",user=~"$user"}[$__interval])))
+                    seriesNameFormat: "{{user}}"
+      api_limited_by_user:
+        kind: Panel
+        spec:
+          display:
+            name: Rate-Limited Calls per Consumer
+            description: Throttled requests grouped by consumer user ID
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum by (user) (increase(limited_calls{limitador_namespace=~"$limitador_namespace",user=~"$user"}[$__interval])))
+                    seriesNameFormat: "{{user}}"
+      api_hits_by_user:
+        kind: Panel
+        spec:
+          display:
+            name: Quota / Token Consumption per Consumer
+            description: Authorized hits (or LLM tokens for TokenRateLimitPolicy) grouped by consumer user ID
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum by (user) (increase(authorized_hits{limitador_namespace=~"$limitador_namespace",user=~"$user"}[$__interval])))
+                    seriesNameFormat: "{{user}}"
+      api_hits_by_group:
+        kind: Panel
+        spec:
+          display:
+            name: Quota / Token Consumption by Tier (Group)
+            description: Authorized hits (or LLM tokens) grouped by consumer subscription group tier
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum by (group) (increase(authorized_hits{limitador_namespace=~"$limitador_namespace",user=~"$user"}[$__interval])))
+                    seriesNameFormat: "{{group}}"
+    layouts:
+      - kind: Grid
+        spec:
+          display:
+            title: API Product KPIs
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 6
+              height: 4
+              content:
+                $ref: "#/spec/panels/api_total_requests"
+            - x: 6
+              y: 0
+              width: 6
+              height: 4
+              content:
+                $ref: "#/spec/panels/api_success_rate"
+            - x: 12
+              y: 0
+              width: 6
+              height: 4
+              content:
+                $ref: "#/spec/panels/api_authorized_calls"
+            - x: 18
+              y: 0
+              width: 6
+              height: 4
+              content:
+                $ref: "#/spec/panels/api_limited_calls"
+      - kind: Grid
+        spec:
+          display:
+            title: Traffic, Errors & Latency
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/api_traffic_by_status"
+            - x: 12
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/api_latency"
+      - kind: Grid
+        spec:
+          display:
+            title: Consumer Request & Throttling Analytics
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/api_calls_by_user"
+            - x: 12
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/api_limited_by_user"
+      - kind: Grid
+        spec:
+          display:
+            title: Quota & Tier Analytics
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/api_hits_by_user"
+            - x: 12
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/api_hits_by_group"

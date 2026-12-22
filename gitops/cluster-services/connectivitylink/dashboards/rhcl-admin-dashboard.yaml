@@ -1,0 +1,424 @@
+apiVersion: perses.dev/v1alpha2
+kind: PersesDashboard
+metadata:
+  name: rhcl-platform-admin
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    perses.dev/tags: "rhcl,kuadrant,admin,platform"
+  labels:
+    app.kubernetes.io/part-of: connectivity-link
+    rhcl.dashboard/audience: platform-admin
+spec:
+  config:
+    duration: 1h
+    display:
+      name: RHCL - Platform Administration
+      description: Control plane health, gateway traffic, latency, and policy enforcement across Red Hat Connectivity Link
+    variables:
+      - kind: ListVariable
+        spec:
+          name: gateway_pod
+          display:
+            name: Gateway Pod
+          allowAllValue: true
+          allowMultiple: true
+          defaultValue: $__all
+          plugin:
+            kind: PrometheusLabelValuesVariable
+            spec:
+              datasource:
+                kind: PrometheusDatasource
+                name: coo-prometheus
+              labelName: pod_name
+              matchers:
+                - 'istio_requests_total{namespace="kuadrant-gateway"}'
+      - kind: ListVariable
+        spec:
+          name: limitador_namespace
+          display:
+            name: Limitador Namespace
+          allowAllValue: true
+          allowMultiple: true
+          defaultValue: $__all
+          plugin:
+            kind: PrometheusLabelValuesVariable
+            spec:
+              datasource:
+                kind: PrometheusDatasource
+                name: coo-prometheus
+              labelName: limitador_namespace
+              matchers:
+                - 'authorized_calls'
+    panels:
+      scrape_targets_up:
+        kind: Panel
+        spec:
+          display:
+            name: RHCL Scrape Targets Up
+            description: Active Prometheus targets in kuadrant-system and kuadrant-gateway
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                unit: decimal
+                decimalPlaces: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: count(up{namespace=~"kuadrant-system|kuadrant-gateway"} == 1)
+      total_gateway_requests:
+        kind: Panel
+        spec:
+          display:
+            name: Total Gateway Requests
+            description: Total requests handled by the RHCL gateway in the selected time range
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                unit: decimal
+                decimalPlaces: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum(increase(istio_requests_total{namespace="kuadrant-gateway",pod_name=~"$gateway_pod"}[$__range])))
+      gateway_5xx_rate:
+        kind: Panel
+        spec:
+          display:
+            name: Gateway 5xx Error Rate
+            description: Percentage of gateway requests returning 5xx over the last 5m
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                unit: percent
+                decimalPlaces: 2
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: 100 * sum(rate(istio_requests_total{namespace="kuadrant-gateway",pod_name=~"$gateway_pod",response_code=~"5.."}[5m])) / clamp_min(sum(rate(istio_requests_total{namespace="kuadrant-gateway",pod_name=~"$gateway_pod"}[5m])), 1e-9)
+      total_rate_limited:
+        kind: Panel
+        spec:
+          display:
+            name: Rate-Limited Calls
+            description: Total requests rejected by Limitador in the selected time range
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                unit: decimal
+                decimalPlaces: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: round(sum(increase(limited_calls{limitador_namespace=~"$limitador_namespace"}[$__range])))
+      gateway_rps_by_code:
+        kind: Panel
+        spec:
+          display:
+            name: Gateway Request Rate by Status Code
+            description: Requests per second through the gateway grouped by HTTP response code
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+              yAxis:
+                label: req/s
+                format:
+                  unit: decimal
+                  decimalPlaces: 2
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: sum by (response_code) (rate(istio_requests_total{namespace="kuadrant-gateway",pod_name=~"$gateway_pod"}[5m]))
+                    seriesNameFormat: "HTTP {{response_code}}"
+      gateway_latency_percentiles:
+        kind: Panel
+        spec:
+          display:
+            name: Gateway Request Latency (P50 / P95 / P99)
+            description: End-to-end gateway request duration percentiles
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+              yAxis:
+                format:
+                  unit: seconds
+                  decimalPlaces: 3
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: histogram_quantile(0.50, sum by (le) (rate(istio_request_duration_milliseconds_bucket{namespace="kuadrant-gateway",pod_name=~"$gateway_pod"}[5m]))) / 1000
+                    seriesNameFormat: "P50"
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: histogram_quantile(0.95, sum by (le) (rate(istio_request_duration_milliseconds_bucket{namespace="kuadrant-gateway",pod_name=~"$gateway_pod"}[5m]))) / 1000
+                    seriesNameFormat: "P95"
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: histogram_quantile(0.99, sum by (le) (rate(istio_request_duration_milliseconds_bucket{namespace="kuadrant-gateway",pod_name=~"$gateway_pod"}[5m]))) / 1000
+                    seriesNameFormat: "P99"
+      limitador_decisions:
+        kind: Panel
+        spec:
+          display:
+            name: Limitador Decisions (Authorized vs Limited)
+            description: Rate-limiting decisions per second across Limitador namespaces
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+              yAxis:
+                label: calls/s
+                format:
+                  unit: decimal
+                  decimalPlaces: 2
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: sum by (limitador_namespace) (rate(authorized_calls{limitador_namespace=~"$limitador_namespace"}[5m]))
+                    seriesNameFormat: "authorized ({{limitador_namespace}})"
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: sum by (limitador_namespace) (rate(limited_calls{limitador_namespace=~"$limitador_namespace"}[5m]))
+                    seriesNameFormat: "limited ({{limitador_namespace}})"
+      auth_rejections:
+        kind: Panel
+        spec:
+          display:
+            name: Authentication & Authorization Rejections (401 / 403)
+            description: Gateway requests denied by Authorino AuthPolicies
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+              yAxis:
+                label: req/s
+                format:
+                  unit: decimal
+                  decimalPlaces: 2
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: sum by (response_code, destination_service_name) (rate(istio_requests_total{namespace="kuadrant-gateway",pod_name=~"$gateway_pod",response_code=~"401|403"}[5m]))
+                    seriesNameFormat: "{{response_code}} - {{destination_service_name}}"
+      operator_reconcile_rate:
+        kind: Panel
+        spec:
+          display:
+            name: Operator Reconciliation Rate
+            description: Reconciliations per second for Kuadrant, Authorino, Limitador, and DNS operators
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+              yAxis:
+                label: reconciles/s
+                format:
+                  unit: decimal
+                  decimalPlaces: 2
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: sum by (controller) (rate(controller_runtime_reconcile_total{namespace="kuadrant-system"}[5m]))
+                    seriesNameFormat: "{{controller}}"
+      operator_reconcile_errors:
+        kind: Panel
+        spec:
+          display:
+            name: Operator Reconciliation Errors
+            description: Controller reconcile errors per second in kuadrant-system
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                position: bottom
+              yAxis:
+                label: errors/s
+                format:
+                  unit: decimal
+                  decimalPlaces: 3
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: coo-prometheus
+                    query: sum by (controller) (rate(controller_runtime_reconcile_errors_total{namespace="kuadrant-system"}[5m]))
+                    seriesNameFormat: "{{controller}}"
+    layouts:
+      - kind: Grid
+        spec:
+          display:
+            title: Platform Overview
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 6
+              height: 4
+              content:
+                $ref: "#/spec/panels/scrape_targets_up"
+            - x: 6
+              y: 0
+              width: 6
+              height: 4
+              content:
+                $ref: "#/spec/panels/total_gateway_requests"
+            - x: 12
+              y: 0
+              width: 6
+              height: 4
+              content:
+                $ref: "#/spec/panels/gateway_5xx_rate"
+            - x: 18
+              y: 0
+              width: 6
+              height: 4
+              content:
+                $ref: "#/spec/panels/total_rate_limited"
+      - kind: Grid
+        spec:
+          display:
+            title: Gateway Traffic & Latency
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/gateway_rps_by_code"
+            - x: 12
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/gateway_latency_percentiles"
+      - kind: Grid
+        spec:
+          display:
+            title: Policy Enforcement (Rate Limiting & Auth)
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/limitador_decisions"
+            - x: 12
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/auth_rejections"
+      - kind: Grid
+        spec:
+          display:
+            title: Control Plane & Operators
+            collapse:
+              open: true
+          items:
+            - x: 0
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/operator_reconcile_rate"
+            - x: 12
+              y: 0
+              width: 12
+              height: 7
+              content:
+                $ref: "#/spec/panels/operator_reconcile_errors"
